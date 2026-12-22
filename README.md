@@ -121,22 +121,35 @@ Il faut `HTTP 401` ou `HTTP 403` avant de passer au bloc 4.
 
 Avant ce bloc, crée un jeton sur la plateforme, à l'adresse `PLATEFORME/settings/tokens`, et copie-le.
 
+Ce bloc fait trois choses :
+
+1. il te demande le jeton une seule fois, en saisie masquée ;
+2. il le vérifie lui-même auprès de l'API ;
+3. il l'enregistre sans passer par le proxy de l'entreprise. La commande `set-token` passe par le proxy si les variables de proxy du Mac sont définies, et répond alors « invalide » même quand le jeton est bon.
+
 ```bash
+echo "proxy defini dans ce terminal : $(env | grep -i -c -E '^(https?|all)_proxy=')"
+read -rs "PRISME_TOKEN?Jeton (saisie masquee) : "; echo; export PRISME_TOKEN
+echo "longueur du jeton : ${#PRISME_TOKEN}"
+API="$API" NODE_EXTRA_CA_CERTS="$CA" node -e "fetch(process.env.API+'/v2/me',{headers:{Authorization:'Bearer '+process.env.PRISME_TOKEN}}).then(r=>console.log('JETON : HTTP',r.status)).catch(e=>console.log('JETON : ERREUR',(e.cause&&e.cause.code)||e.message))"
 echo "Chemin du certificat a donner si on te le demande : $CA"
-NODE_EXTRA_CA_CERTS="$CA" node "$PLUGIN" set-token entreprise --api-url "$API/v2" --studio-url "$PLATEFORME" --config-dir "$CONF"
+env -u HTTPS_PROXY -u https_proxy -u HTTP_PROXY -u http_proxy -u ALL_PROXY -u all_proxy NODE_EXTRA_CA_CERTS="$CA" node "$PLUGIN" set-token entreprise --api-url "$API/v2" --studio-url "$PLATEFORME" --config-dir "$CONF"
+unset PRISME_TOKEN
 ```
 
-La commande pose des questions une par une :
+Le jeton n'est demandé **qu'une fois**, au début. Si la commande pose d'autres questions :
 
-- **jeton** : colle-le. Rien ne s'affiche quand tu le colles, c'est normal ;
-- **adresse de l'API ou de la plateforme**, si elle les redemande : appuie sur Entrée si une valeur est proposée, sinon colle l'adresse affichée par le bloc 0 ;
-- **NODE_EXTRA_CA_CERTS** : colle le chemin affiché sur la première ligne. Il commence par `/Users/`. N'utilise pas `~`.
+- **adresse de l'API ou de la plateforme** : appuie sur Entrée si une valeur est proposée, sinon colle l'adresse affichée par le bloc 0 ;
+- **NODE_EXTRA_CA_CERTS** : colle le chemin affiché juste avant. Il commence par `/Users/`. N'utilise pas `~`.
 
-À la fin, elle doit dire que le jeton est valide. Si elle dit qu'il est invalide alors que le bloc 2 ou le 3.4 répondait `HTTP 401` ou `403`, vérifie trois choses :
+Pour lire le résultat :
 
-- le jeton a été créé sur **cette** plateforme, pas sur une autre ;
-- il a été copié en entier, sans espace avant ni après ;
-- il n'a pas déjà expiré.
+| Ce qui s'affiche | Ce que ça veut dire |
+|---|---|
+| `JETON : HTTP 200` puis `Saved token for "entreprise"` | c'est fini |
+| `JETON : HTTP 200`, mais `set-token` échoue quand même | ce n'est ni le jeton ni le proxy : note le message complet de `set-token` (il contient le code HTTP) et demande de l'aide |
+| `JETON : HTTP 401` ou `403` | c'est vraiment le jeton : vérifie qu'il vient de **cette** plateforme (`PLATEFORME/settings/tokens`), qu'il n'a pas expiré, et que la longueur affichée n'est pas `0` ni une petite valeur. Un jeton fait en général plus de 100 caractères. |
+| `longueur du jeton : 0` | le collage n'a pas marché : relance le bloc et colle avec `⌘ Cmd` + `V`, puis Entrée |
 
 ---
 
