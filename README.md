@@ -159,7 +159,7 @@ Ce bloc sert seulement si tu veux faire tourner Claude Code avec le jeton de l'e
 
 ```bash
 read -rs "T?Jeton (saisie masquee) : "; echo
-curl -sS -o /dev/null -w "RESULTAT : HTTP %{http_code}\n" "$API/v1/messages" -H "Authorization: Bearer $T" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" -d '{"model":"claude-sonnet-4-5","max_tokens":20,"messages":[{"role":"user","content":"ping"}]}'
+curl -sS --noproxy "$H" -o /dev/null -w "RESULTAT : HTTP %{http_code}\n" "$API/v1/messages" -H "Authorization: Bearer $T" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" -d '{"model":"claude-sonnet-4-5","max_tokens":20,"messages":[{"role":"user","content":"ping"}]}'
 unset T
 ```
 
@@ -169,6 +169,36 @@ unset T
 | `HTTP 400` | la passerelle répond, mais le nom du modèle est sans doute mauvais : demande la liste des modèles |
 | `HTTP 401` ou `403` | le jeton est refusé à cette adresse |
 | `HTTP 404` | la passerelle n'accepte pas le format d'Anthropic : Claude Code ne peut pas s'y brancher directement |
+
+---
+
+## Bloc 6 — Lancer Claude Code sur la passerelle (seulement si le bloc 5 a donné HTTP 200)
+
+Claude Code ne demande pas de se connecter quand ces variables sont posées. Elles ne valent que pour ce terminal : il faudra recoller le bloc 0 puis ce bloc à chaque nouvelle fenêtre.
+
+```bash
+read -rs "ANTHROPIC_AUTH_TOKEN?Jeton (saisie masquee) : "; echo; export ANTHROPIC_AUTH_TOKEN
+export ANTHROPIC_BASE_URL="$API"
+export NO_PROXY="$H,${NO_PROXY:-}" no_proxy="$H,${no_proxy:-}"
+export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+claude
+```
+
+Si le bloc 5 a donné `HTTP 400`, demande le nom exact du modèle, puis ajoute cette ligne avant `claude` (en remplaçant le nom) :
+`export ANTHROPIC_MODEL="REMPLACER-nom-du-modele"`.
+
+---
+
+## Bloc 7 — Donner les outils Prisme.ai à Claude Code (quand Claude Code marche)
+
+```bash
+claude mcp add prisme-ai -s user -e PRISME_CONFIG_DIR="$CONF" -e NODE_EXTRA_CA_CERTS="$CA" -e NO_PROXY="$H" -e no_proxy="$H" -- "$(command -v node)" "$PLUGIN"
+claude mcp list
+```
+
+`claude mcp list` doit afficher `prisme-ai` avec `Connected`.
+
+Si l'extension VS Code est mise à jour et que `prisme-ai` ne se connecte plus, c'est que son dossier a changé. Recolle alors le bloc 0 et le bloc 1, puis lance `claude mcp remove prisme-ai -s user` avant de rejouer ce bloc.
 
 ---
 
